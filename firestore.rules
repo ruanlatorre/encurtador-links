@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Coleção "links"
+    match /links/{linkId} {
+      // Qualquer pessoa pode LER (necessário para o redirecionamento funcionar sem login)
+      allow read: if true;
+      
+      // Apenas usuários autenticados podem CRIAR links (e o uid deve ser do próprio usuário)
+      allow create: if request.auth != null 
+                    && request.resource.data.uid == request.auth.uid;
+      
+      // Apenas o dono do link pode ATUALIZAR (exceto o campo clicks, que qualquer um pode incrementar)
+      allow update: if request.auth != null 
+                    && resource.data.uid == request.auth.uid
+                    // OU se for apenas incremento de clicks (para o redirecionamento público)
+                    || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks']));
+      
+      // Apenas o dono do link pode EXCLUIR
+      allow delete: if request.auth != null 
+                    && resource.data.uid == request.auth.uid;
+    }
+    
+    // Bloqueia todo o resto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
